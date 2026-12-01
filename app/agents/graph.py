@@ -109,6 +109,27 @@ def _clean_citations(text: str) -> str:
     return _NATIVE_CITE.sub(lambda m: f"[{m.group(1) or m.group(2)}]", text)
 
 
+def _renumber_citations(reply: str, sources: list[dict]) -> tuple[str, list[dict]]:
+    """Number the cited sources 1, 2, 3 in the order the reply first cites them."""
+    known = {s["n"]: s for s in sources or []}
+    order: list[int] = []
+    for n in (int(x) for x in re.findall(r"\[(\d+)\]", reply)):
+        if n in known and n not in order:
+            order.append(n)
+    if not order or order == list(range(1, len(order) + 1)) and len(order) == len(known):
+        return reply, sources
+    new_n = {old: i + 1 for i, old in enumerate(order)}
+    reply = re.sub(r"\[(\d+)\]", lambda m: f"[{new_n[int(m.group(1))]}]" if int(m.group(1)) in new_n else m.group(0), reply)
+    return reply, [{**known[old], "n": new_n[old]} for old in order]
+
+
+_UAE_SHORT = re.compile(r"الإمارات(?!\s+العربية)\s+المتحدة")
+
+
+def _polish_arabic(reply: str) -> str:
+    return _UAE_SHORT.sub("الإمارات العربية المتحدة", reply)
+
+
 _REASON_AR = re.compile(r"(لان|بسبب|لدفع|لسداد|رسوم|ايجار|علاج|الجامعه|دراسه|سفر|شراء|عقار|انتقال|مغادره|اغادر|سبب)")
 
 
@@ -370,8 +391,11 @@ def build_graph(deps: Deps, checkpointer: Any):
         return "finalize" if state.get("reply") in SAFE_FALLBACKS else "critic"
 
     async def finalize(state: AgentState) -> dict:
-        history = [*(state.get("history") or []), {"role": "user", "content": state["message"]}, {"role": "assistant", "content": state["reply"]}]
-        return {"history": history[-MAX_HISTORY:], "status": "done", "trace": _t(state, "done")}
+        reply, sources = _renumber_citations(state.get("reply") or "", state.get("sources") or [])
+        if state.get("lang") == "ar":
+            reply = _polish_arabic(reply)
+        history = [*(state.get("history") or []), {"role": "user", "content": state["message"]}, {"role": "assistant", "content": reply}]
+        return {"reply": reply, "sources": sources, "history": history[-MAX_HISTORY:], "status": "done", "trace": _t(state, "done")}
 
     g = StateGraph(AgentState)
     for name, fn in [

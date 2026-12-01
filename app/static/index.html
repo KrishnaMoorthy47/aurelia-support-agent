@@ -689,7 +689,11 @@
     $("#lang").textContent = u.toggle;
     renderTries();
   }
-  $("#lang").addEventListener("click", () => { lang = lang === "ar" ? "en" : "ar"; applyLang(); note(UI[lang].greeting); });
+  $("#lang").addEventListener("click", () => {
+    lang = lang === "ar" ? "en" : "ar"; applyLang();
+    if (!log.querySelector(".msg")) log.replaceChildren();  // nothing sent yet: swap the greeting instead of stacking both languages
+    note(UI[lang].greeting);
+  });
 
   loadCustomers(); bindTries(); applyLang(); loadRuntime(); loadEval(); loadQueue(); loadAudit();
   setInterval(() => { if (!document.hidden) loadQueue(); }, 5000);

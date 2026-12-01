@@ -237,3 +237,29 @@ def test_router_rewrite_reaches_retrieval(retriever, mock_db):
         assert step["rewrite"] == "account closure"
         assert any("Account closure" in h["source"] for h in step["hits"])
     with_graph(RewritingLLM(), retriever, mock_db, body)
+
+
+def test_citations_renumbered_in_order_of_use():
+    from app.agents.graph import _renumber_citations
+
+    reply, sources = _renumber_citations(
+        "Debit cards only [3]. No deposit fee [2]. Again [3].",
+        [{"n": 2, "source": "Fees"}, {"n": 3, "source": "UAE rules"}],
+    )
+    assert reply == "Debit cards only [1]. No deposit fee [2]. Again [1]."
+    assert sources == [{"n": 1, "source": "UAE rules"}, {"n": 2, "source": "Fees"}]
+
+
+def test_citations_left_alone_when_already_in_order():
+    from app.agents.graph import _renumber_citations
+
+    src = [{"n": 1, "source": "A"}]
+    assert _renumber_citations("Text [1].", src) == ("Text [1].", src)
+    assert _renumber_citations("No citation.", src) == ("No citation.", src)
+
+
+def test_arabic_country_name_completed():
+    from app.agents.graph import _polish_arabic
+
+    assert _polish_arabic("في الإمارات المتحدة") == "في الإمارات العربية المتحدة"
+    assert _polish_arabic("في الإمارات العربية المتحدة") == "في الإمارات العربية المتحدة"

@@ -140,7 +140,7 @@ Both tables have RLS enabled with no policies, so only the app's database role c
 ## Tests
 
 ```bash
-pytest                                     # 147 tests, offline
+pytest                                     # 171 tests, offline
 python eval/run_eval.py                    # conversation eval (uses Groq)
 python eval/retrieval_bench.py --rewrite   # retrieval benchmark
 ```
